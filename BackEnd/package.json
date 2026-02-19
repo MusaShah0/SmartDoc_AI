@@ -10,6 +10,12 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@huggingface/inference": "^4.13.12",
+    "@huggingface/transformers": "^3.8.1",
+    "@langchain/community": "^1.1.16",
+    "@langchain/core": "^1.1.26",
+    "@langchain/openai": "^1.2.8",
+    "@langchain/textsplitters": "^1.0.1",
     "@pinecone-database/pinecone": "^7.0.0",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
