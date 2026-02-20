@@ -31,7 +31,7 @@ async function runCRUDTest() {
         console.log(" Upsert successful!");  */
 
          console.log(" 2. FETCHING (READ)");
-        const targetId = '1758453662268.pdf-208';
+        const targetId = 'bitcoin.pdf-28';
         const fetchResult = await index.fetch({
             ids: [targetId]
         });
