@@ -1,13 +1,14 @@
 require('dotenv').config(); 
 
 const { retrieveRelevantChunks } = require('../Services/retrival.services');
+const {generateAnswer}= require('../Services/generation.services')
 
 const runLiveTest = async () => {
     try {
        
 
         // --- EDIT THESE PARAMETERS TO TEST YOUR ACTUAL DATA ---
-        const userQuery = "What is the primary function of the first transaction in a block?"; 
+        const userQuery = "who is the capital of pakistan?"; 
         
         const options = {
             topK: 3,                 // Bring back the top 3 closest matches
@@ -17,8 +18,15 @@ const runLiveTest = async () => {
 
         // 3. Execute the search
         const result = await retrieveRelevantChunks(userQuery, options);
+        console.log(typeof result)
 
-        // 4. Print the beautiful results
+        const res= await generateAnswer(userQuery,result.results)
+
+        console.log(res)
+
+
+
+        /* // 4. Print the beautiful results
         console.log("\n==============================================");
         console.log("🎯 SEARCH RESULTS:");
         console.log("==============================================");
@@ -26,7 +34,7 @@ const runLiveTest = async () => {
         // Using JSON.stringify with null, 2 makes it print out formatted and highly readable
         console.log(JSON.stringify(result, null, 2));
         
-        console.log("\n✅ Live test completed successfully.");
+        console.log("\n✅ Live test completed successfully."); */
 
     } catch (error) {
         console.error("\n❌ Live Test Failed:", error);
