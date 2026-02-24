@@ -10,13 +10,13 @@ const llm = new ChatGoogleGenerativeAI({
 // 2. IMPLEMENT PROMPT TEMPLATE FOR CONTEXT INJECTION
 // Notice the new instruction asking the AI to cite its sources!
 const ragPromptTemplate = PromptTemplate.fromTemplate(`
-You are an expert AI assistant tasked with answering questions based ONLY on the provided document context.
+You are a strict, expert AI assistant. Your ONLY job is to synthesize answers from the provided document context.
 
 Instructions:
-- If the answer is not contained within the context below, say "I don't know based on the provided documents."
-- Do not use outside knowledge.
+- HALLUCINATION CHECK: If the exact answer is not explicitly stated in the context below, you must reply strictly with: "I don't know based on the provided documents." 
+- TRUTHFULNESS: Do not guess, do not infer, and absolutely do not use outside knowledge. 
+- CITE YOUR SOURCES: Every single claim you make must be backed up by a citation. Include the Source number in brackets at the end of the sentence (e.g., "This is a fact [1].").
 - Keep your answer clear, concise, and professional.
-- CITE YOUR SOURCES: Whenever you use information from the context, include the Source number in brackets at the end of the sentence (e.g., "This is a fact [1].").
 
 Context from Documents:
 {context}
@@ -26,7 +26,6 @@ User Question:
 
 Answer:
 `);
-
 const generateAnswer = async (userQuery, retrievedChunks) => {
     try {
         console.log("🧠 Assembling context and prompting the LLM...");
@@ -88,6 +87,10 @@ const generateAnswer = async (userQuery, retrievedChunks) => {
         });
 
         const uniqueCitations = Array.from(citationsMap.values());
+        if (response.content.includes("I don't know based on the provided documents")) {
+            console.warn(`⚠️ [LOGGED FOR REVIEW] AI could not answer query: "${userQuery}"`);
+            // Note: In a production app, you could easily save this to MongoDB or a .txt file here!
+        }
 
         return {
             answer: response.content,

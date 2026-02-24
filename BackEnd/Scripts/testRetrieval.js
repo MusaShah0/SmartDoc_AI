@@ -7,7 +7,7 @@ const runLiveTest = async () => {
     try {
        
 
-        // --- EDIT THESE PARAMETERS TO TEST YOUR ACTUAL DATA ---
+        
 /* 
         Why does the recipient wait for z confirmations (z blocks added after the transaction block) before considering a transaction final?
         If 𝑝>𝑞  (honest miners control more hash power than the attacker), why does the attacker’s probability of catching up drop exponentially as the number of blocks z increases?
@@ -17,8 +17,9 @@ const runLiveTest = async () => {
         If all Bitcoin transactions are publicly visible, how is user privacy still maintained?
         How does Bitcoin’s privacy model differ from the traditional banking system’s privacy model?
         How does the proof-of-work mechanism in Bitcoin ensure security, prevent Sybil attacks (one-IP-one-vote problem), and make it computationally impractical for an attacker to modify past blocks, and why is difficulty adjustment necessary over time?
+        How does the proposed peer-to-peer proof-of-work system eliminate the need for trust in electronic transactions, prevent double-spending, and maintain consensus even when nodes freely join and leave the network?
         */
-        const userQuery = "How does the proof-of-work mechanism in Bitcoin ensure security, prevent Sybil attacks (one-IP-one-vote problem), and make it computationally impractical for an attacker to modify past blocks, and why is difficulty adjustment necessary over time?"; 
+        const userQuery = "How does the proposed peer-to-peer proof-of-work system eliminate the need for trust in electronic transactions, prevent double-spending, and maintain consensus even when nodes freely join and leave the network?"; 
         
         const options = {
             topK: 3,                 // Bring back the top 3 closest matches
