@@ -1,16 +1,14 @@
 const { ChatGoogleGenerativeAI } = require("@langchain/google-genai");
 const { PromptTemplate } = require("@langchain/core/prompts");
 
-// 1. CONFIGURE THE LLM
-// We use GPT-4o (or gpt-4o-mini for cost savings) with a temperature of 0 
-// to prevent the AI from "hallucinating" or making up answers outside the context.
 const llm = new ChatGoogleGenerativeAI({
     apiKey: process.env.GOOGLE_API_KEY,
-    model: "gemini-2.5-flash", // <--- Just 'model' here!
+    model: "gemini-2.5-flash", 
     temperature: 0, 
 });
+
 // 2. IMPLEMENT PROMPT TEMPLATE FOR CONTEXT INJECTION
-// This strictly instructs the AI to only use the provided document context.
+// Notice the new instruction asking the AI to cite its sources!
 const ragPromptTemplate = PromptTemplate.fromTemplate(`
 You are an expert AI assistant tasked with answering questions based ONLY on the provided document context.
 
@@ -18,6 +16,7 @@ Instructions:
 - If the answer is not contained within the context below, say "I don't know based on the provided documents."
 - Do not use outside knowledge.
 - Keep your answer clear, concise, and professional.
+- CITE YOUR SOURCES: Whenever you use information from the context, include the Source number in brackets at the end of the sentence (e.g., "This is a fact [1].").
 
 Context from Documents:
 {context}
@@ -28,23 +27,24 @@ User Question:
 Answer:
 `);
 
-
 const generateAnswer = async (userQuery, retrievedChunks) => {
     try {
         console.log("🧠 Assembling context and prompting the LLM...");
 
         // 3. BUILD QUERY-CONTEXT FLOW
-        // Extract just the text from the Pinecone results and join them into one big string
         const contextText = retrievedChunks
             .map((chunk, index) => `[Source ${index + 1} - Page ${chunk.pageNumber}]: ${chunk.text}`)
             .join("\n\n");
 
         if (!contextText) {
-            return "I could not find any relevant information in the uploaded documents to answer your question.";
+            return {
+                answer: "I could not find any relevant information in the uploaded documents to answer your question.",
+                sourcesUsed: 0,
+                citations: []
+            };
         }
 
         // 4. CREATE RAG CHAIN / PIPELINE
-        // Format the prompt with our variables, then pass it to the LLM
         const chain = ragPromptTemplate.pipe(llm);
 
         // Execute the chain
@@ -55,13 +55,46 @@ const generateAnswer = async (userQuery, retrievedChunks) => {
 
         console.log("✅ LLM successfully generated an answer.");
 
+        // 5. FORMAT CITATION RESPONSE STRUCTURE
+        // We map over the retrieved chunks to build a clean array of references
+        const formattedCitations = retrievedChunks.map((chunk, index) => ({
+            id: index + 1,                     // Maps to the [1], [2] in the AI's text
+            sourceDocument: chunk.source,      // The original PDF name
+            pageNumber: chunk.pageNumber,      // The exact page
+            exactSnippet: chunk.text,          // The raw text used
+            relevanceScore: chunk.score        // How confident the DB was
+        }));
+
+        // 🌟 NEW: IMPLEMENT CITATION DEDUPLICATION
+        // We use a Map to group citations by a unique key (Filename + Page Number)
+        // If two chunks come from the same page, it will merge them and only keep one reference!
+        const citationsMap = new Map();
+
+        formattedCitations.forEach(citation => {
+            const uniqueKey = `${citation.sourceDocument}-page-${citation.pageNumber}`;
+            
+            if (!citationsMap.has(uniqueKey)) {
+                // FIRST TIME seeing this page! 
+                // Since the array is sorted highest-to-lowest, this is guaranteed to be the highest score.
+                // We save it to the map.
+                citationsMap.set(uniqueKey, citation);
+            } else {
+                // We already have a citation for this page (with a higher score).
+                // Let's NOT overwrite the score, but let's append the extra text so the user 
+                // can see all the text the AI read from this page!
+                // A clear markdown-style divider
+                citationsMap.get(uniqueKey).exactSnippet += `\n\n--- [ Additional excerpt (Score: ${citation.relevanceScore}) ] ---\n\n${citation.exactSnippet}`;
+            }
+        });
+
+        const uniqueCitations = Array.from(citationsMap.values());
+
         return {
             answer: response.content,
-            sourcesUsed: retrievedChunks.length
+            sourcesUsed: retrievedChunks.length,
+            citations: uniqueCitations      // Send the clean, deduplicated list!
         };
-
     } catch (error) {
-        // 5. ADD ERROR HANDLING FOR API FAILURES
         console.error("❌ LLM Generation Error:", error.message);
         throw new Error("Failed to generate an answer from the AI provider. Please check your API keys or try again later.");
     }

@@ -8,7 +8,17 @@ const runLiveTest = async () => {
        
 
         // --- EDIT THESE PARAMETERS TO TEST YOUR ACTUAL DATA ---
-        const userQuery = "who is the capital of pakistan?"; 
+/* 
+        Why does the recipient wait for z confirmations (z blocks added after the transaction block) before considering a transaction final?
+        If 𝑝>𝑞  (honest miners control more hash power than the attacker), why does the attacker’s probability of catching up drop exponentially as the number of blocks z increases?
+        Why do multi-input transactions weaken anonymity, and how can revealing one key owner expose other related transactions?
+        Why is it recommended to use a new key pair for each transaction, and how does this help prevent transaction linking?
+        Why is Bitcoin’s transaction visibility compared to the “tape” of stock exchanges, and what information is intentionally hidden in both cases?
+        If all Bitcoin transactions are publicly visible, how is user privacy still maintained?
+        How does Bitcoin’s privacy model differ from the traditional banking system’s privacy model?
+        How does the proof-of-work mechanism in Bitcoin ensure security, prevent Sybil attacks (one-IP-one-vote problem), and make it computationally impractical for an attacker to modify past blocks, and why is difficulty adjustment necessary over time?
+        */
+        const userQuery = "How does the proof-of-work mechanism in Bitcoin ensure security, prevent Sybil attacks (one-IP-one-vote problem), and make it computationally impractical for an attacker to modify past blocks, and why is difficulty adjustment necessary over time?"; 
         
         const options = {
             topK: 3,                 // Bring back the top 3 closest matches
@@ -18,7 +28,7 @@ const runLiveTest = async () => {
 
         // 3. Execute the search
         const result = await retrieveRelevantChunks(userQuery, options);
-        console.log(typeof result)
+        
 
         const res= await generateAnswer(userQuery,result.results)
 
