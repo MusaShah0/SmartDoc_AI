@@ -8,7 +8,6 @@ const llm = new ChatGoogleGenerativeAI({
 });
 
 // 2. IMPLEMENT PROMPT TEMPLATE FOR CONTEXT INJECTION
-// Notice the new instruction asking the AI to cite its sources!
 const ragPromptTemplate = PromptTemplate.fromTemplate(`
 You are a strict, expert AI assistant. Your ONLY job is to synthesize answers from the provided document context.
 
@@ -26,6 +25,7 @@ User Question:
 
 Answer:
 `);
+
 const generateAnswer = async (userQuery, retrievedChunks) => {
     try {
         console.log("🧠 Assembling context and prompting the LLM...");
@@ -35,9 +35,12 @@ const generateAnswer = async (userQuery, retrievedChunks) => {
             .map((chunk, index) => `[Source ${index + 1} - Page ${chunk.pageNumber}]: ${chunk.text}`)
             .join("\n\n");
 
+        // EDGE CASE: No relevant chunks found
         if (!contextText) {
+            // We mock a stream object (an array) so the controller's "for await" loop doesn't crash!
+            const mockStream = [{ content: "I could not find any relevant information in the uploaded documents to answer your question." }];
             return {
-                answer: "I could not find any relevant information in the uploaded documents to answer your question.",
+                stream: mockStream,
                 sourcesUsed: 0,
                 citations: []
             };
@@ -46,57 +49,46 @@ const generateAnswer = async (userQuery, retrievedChunks) => {
         // 4. CREATE RAG CHAIN / PIPELINE
         const chain = ragPromptTemplate.pipe(llm);
 
-        // Execute the chain
-        const response = await chain.invoke({
+        // 🌟 CHANGED: We are now using .stream() instead of .invoke()
+        const stream = await chain.stream({
             context: contextText,
             question: userQuery
         });
 
-        console.log("✅ LLM successfully generated an answer.");
+        console.log("✅ LLM stream initiated.");
 
         // 5. FORMAT CITATION RESPONSE STRUCTURE
-        // We map over the retrieved chunks to build a clean array of references
         const formattedCitations = retrievedChunks.map((chunk, index) => ({
-            id: index + 1,                     // Maps to the [1], [2] in the AI's text
+            id: index + 1,                    // Maps to the [1], [2] in the AI's text
             sourceDocument: chunk.source,      // The original PDF name
             pageNumber: chunk.pageNumber,      // The exact page
             exactSnippet: chunk.text,          // The raw text used
             relevanceScore: chunk.score        // How confident the DB was
         }));
 
-        // 🌟 NEW: IMPLEMENT CITATION DEDUPLICATION
-        // We use a Map to group citations by a unique key (Filename + Page Number)
-        // If two chunks come from the same page, it will merge them and only keep one reference!
+        // 6. CITATION DEDUPLICATION
         const citationsMap = new Map();
 
         formattedCitations.forEach(citation => {
             const uniqueKey = `${citation.sourceDocument}-page-${citation.pageNumber}`;
             
             if (!citationsMap.has(uniqueKey)) {
-                // FIRST TIME seeing this page! 
-                // Since the array is sorted highest-to-lowest, this is guaranteed to be the highest score.
-                // We save it to the map.
                 citationsMap.set(uniqueKey, citation);
             } else {
-                // We already have a citation for this page (with a higher score).
-                // Let's NOT overwrite the score, but let's append the extra text so the user 
-                // can see all the text the AI read from this page!
-                // A clear markdown-style divider
                 citationsMap.get(uniqueKey).exactSnippet += `\n\n--- [ Additional excerpt (Score: ${citation.relevanceScore}) ] ---\n\n${citation.exactSnippet}`;
             }
         });
 
         const uniqueCitations = Array.from(citationsMap.values());
-        if (response.content.includes("I don't know based on the provided documents")) {
-            console.warn(`⚠️ [LOGGED FOR REVIEW] AI could not answer query: "${userQuery}"`);
-            // Note: In a production app, you could easily save this to MongoDB or a .txt file here!
-        }
 
+        // 🌟 CHANGED: Removed the hallucination check from here. 
+        // 🌟 CHANGED: Returning the raw stream instead of response.content
         return {
-            answer: response.content,
+            stream: stream,
             sourcesUsed: retrievedChunks.length,
-            citations: uniqueCitations      // Send the clean, deduplicated list!
+            citations: uniqueCitations      
         };
+
     } catch (error) {
         console.error("❌ LLM Generation Error:", error.message);
         throw new Error("Failed to generate an answer from the AI provider. Please check your API keys or try again later.");

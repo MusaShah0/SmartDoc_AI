@@ -8,25 +8,25 @@ const embeddings = new HuggingFaceInferenceEmbeddings({
 });
 
 
-const retrieveRelevantChunks = async (queryText, options = {}) => {
+const retrieveRelevantChunks = async (options) => {
     try {
-        console.log(`\n🔍 Processing Query: "${queryText}"`);
+        console.log(`\n🔍 Processing Query: "${options.userQuery}"`);
 
         // --- CONFIGURATION DEFAULTS ---
-        const topK = options.topK || 5;                  // Default to top 5 chunks
+        /* const topK = options.topK || 5;                  // Default to top 5 chunks
         const scoreThreshold = options.scoreThreshold || 0.50; // Ignore chunks under 50% relevance
-        const fileFilter = options.fileName ? { source: { "$eq": options.fileName } } : undefined;
+        const fileFilter = options.fileName ? { source: { "$eq": options.fileName } } : undefined; */
 
         // 1. EMBED THE QUERY
         console.log("🌀 Generating query embedding...");
-        const queryVector = await embeddings.embedQuery(queryText);
+        const queryVector = await embeddings.embedQuery(options.userQuery);
 
         // 2. PREPARE THE SEARCH PARAMETERS
         const searchParams = {
             vector: queryVector,
-            topK: topK,
+            topK: options.topK,
             includeMetadata: true,
-            filter : fileFilter, 
+            filter : options.fileFilter, 
             includeValues: false   // Optimization: Don't download the 384-dim arrays back to Node
         };
 
@@ -42,7 +42,7 @@ const retrieveRelevantChunks = async (queryText, options = {}) => {
 
         // 5. APPLY RELEVANCE THRESHOLD
         // Pinecone automatically sorts by score (highest first). We just trim the low-scoring ones.
-        const filteredResults = searchResults.matches.filter(match => match.score >= scoreThreshold);
+        const filteredResults = searchResults.matches.filter(match => match.score >= options.scoreThreshold/100);
 
         // 6. FORMAT AND RANK RESULTS
         const formattedResults = filteredResults.map((match, index) => ({
@@ -53,11 +53,11 @@ const retrieveRelevantChunks = async (queryText, options = {}) => {
             source: match.metadata.source
         }));
 
-        console.log(`✅ Found ${formattedResults.length} relevant chunks (Threshold: >${scoreThreshold * 100}%).`);
+        console.log(`✅ Found ${formattedResults.length} relevant chunks (Threshold: >${options.scoreThreshold}%).`);
 
         return {
             success: true,
-            query: queryText,
+            query: options.userQuery,
             totalRetrieved: formattedResults.length,
             results: formattedResults
         };

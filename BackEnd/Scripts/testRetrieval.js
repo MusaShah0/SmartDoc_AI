@@ -19,21 +19,22 @@ const runLiveTest = async () => {
         How does the proof-of-work mechanism in Bitcoin ensure security, prevent Sybil attacks (one-IP-one-vote problem), and make it computationally impractical for an attacker to modify past blocks, and why is difficulty adjustment necessary over time?
         How does the proposed peer-to-peer proof-of-work system eliminate the need for trust in electronic transactions, prevent double-spending, and maintain consensus even when nodes freely join and leave the network?
         */
-        const userQuery = "How does the proposed peer-to-peer proof-of-work system eliminate the need for trust in electronic transactions, prevent double-spending, and maintain consensus even when nodes freely join and leave the network?"; 
+        //const userQuery = "How does the proposed peer-to-peer proof-of-work system eliminate the need for trust in electronic transactions, prevent double-spending, and maintain consensus even when nodes freely join and leave the network?"; 
         
         const options = {
             topK: 3,                 // Bring back the top 3 closest matches
             scoreThreshold: 0.10,    // Kept very low (10%) just to guarantee we see results during testing
-            fileName: "bitcoin.pdf" 
+            fileName: "bitcoin.pdf",
+            userQuery:"If all Bitcoin transactions are publicly visible, how is user privacy still maintained?"
         };
 
         // 3. Execute the search
-        const result = await retrieveRelevantChunks(userQuery, options);
+        const result = await retrieveRelevantChunks(options);
         
 
-        const res= await generateAnswer(userQuery,result.results)
+        //const res= await generateAnswer(options.userQuery,result.results)
 
-        console.log(res)
+        console.log(result)
 
 
 
