@@ -65,61 +65,66 @@ const SourceUpload = async (req, res) => {
 };
 
 const Chat = async (req, res) => {
-    // 1. SET SSE HEADERS
-    // This tells the browser: "Keep this connection open, I'm going to stream data to you!"
     res.writeHead(200, {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         'Connection': 'keep-alive',
+        'Access-Control-Allow-Origin': '*',
     });
 
+    console.log(req.query);
+
     try {
-        console.log(`💬 New chat request received: "${req.body.userQuery}"`);
+        console.log(`💬 New chat request received: "${req.query.userQuery}"`);
 
-        const source = await retrieveRelevantChunks(req.body);
+        const source = await retrieveRelevantChunks(req.query);
+        if (!source.results || source.results.length === 0) {
+    res.write(`data: ${JSON.stringify({ type: "token", text: "I wasn't able to find any relevant information that matches your question closely enough.\n\n" })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: "token", text: "The **score threshold** may be set too high — try lowering it for broader matches." })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: "metadata", sourcesUsed: 0, citations: [] })}\n\n`);
+    res.write(`data: [DONE]\n\n`);
+    res.end();
+    return;
+}
 
-        
-        const { stream, sourcesUsed, citations } = await generateAnswer(req.body.userQuery, source.results);
+        const { stream, sourcesUsed, citations } = await generateAnswer(req.query.userQuery, source.results);
 
-        // 4. SEND METADATA IMMEDIATELY
-        // Send the citations to the frontend first so the UI updates instantly
-        res.write(`data: ${JSON.stringify({ type: "metadata", sourcesUsed, citations })}\n\n`);
+        let fullResponse = "";
 
-        // 5. STREAM THE TOKENS
-        let fullResponse = ""; // We build this up to check for hallucinations at the end
-
+        // Stream tokens first, build full response simultaneously
         for await (const chunk of stream) {
             if (chunk.content) {
                 fullResponse += chunk.content;
-                // Send each word to the frontend as it's generated
                 res.write(`data: ${JSON.stringify({ type: "token", text: chunk.content })}\n\n`);
             }
         }
 
-        // 6. HALLUCINATION CHECK (Post-Stream)
-        // Now that the stream is finished, we check the full text we silently built
-        if (fullResponse.includes("I don't know based on the provided documents")) {
-            console.warn(`⚠️ [LOGGED FOR REVIEW] AI could not answer query: "${req.body.userQuery}"`);
-            // Optional: Save this query to your database so you know what users are failing to find!
+        // Check hallucination AFTER stream completes
+        const didNotKnow = fullResponse.includes("I don't know based on the provided documents");
+
+        if (didNotKnow) {
+            console.warn(`⚠️ [LOGGED FOR REVIEW] AI could not answer query: "${req.query.userQuery}"`);
         }
 
-        // 7. CLOSE THE STREAM GRACEFULLY
+        // Send metadata after stream — suppress sources if AI didn't know
+        res.write(`data: ${JSON.stringify({
+            type: "metadata",
+            sourcesUsed: didNotKnow ? 0 : sourcesUsed,
+            citations: didNotKnow ? [] : citations,
+        })}\n\n`);
+
         res.write(`data: [DONE]\n\n`);
         res.end();
 
     } catch (error) {
         console.error("❌ Chat Controller Error:", error.message);
-        // If it breaks, let the frontend know before closing the connection
         res.write(`data: ${JSON.stringify({ type: "error", message: "An error occurred while generating the response." })}\n\n`);
         res.end();
     }
 
-    // 8. HANDLE CLIENT DISCONNECTS
-    // If the user closes the tab or hits refresh while the AI is typing, this stops the process
     req.on('close', () => {
         console.log("⚠️ Client closed the connection early.");
         res.end();
     });
 };
-
 module.exports = { SourceUpload,Chat };
