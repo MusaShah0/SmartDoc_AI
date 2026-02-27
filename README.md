@@ -115,3 +115,25 @@ Add typing indicators during streaming
 Build message history display
 Add copy-to-clipboard functionality
 Style chat interface professionally
+
+
+SD-14
+Implement PII detection middleware
+Create regex patterns for SSN detection
+Build name entity recognition (NER) for patient names
+Implement masking/redaction logic
+Add whitelist for acceptable terms
+Create audit log for PII detections
+Test with sample medical documents
+Document PII handling policy
+
+
+SD-15 
+Profile and optimize vector search queries
+Implement caching for frequent queries
+Fix UI rendering issues and glitches
+Add loading states for all async operations
+Conduct stress testing with large PDFs
+Measure and document performance metrics
+Fix memory leaks if any
+Optimize frontend bundle size

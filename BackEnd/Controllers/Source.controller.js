@@ -3,6 +3,7 @@ const pdfModule = require('pdf-parse');
 const { processAndStoreText } = require('../Services/vector.services');
 const {retrieveRelevantChunks}=require('../Services/retrival.services')
 const {generateAnswer}=require('../Services/generation.services')
+const Client=require('../Config/Redis.config')
 
 const SourceUpload = async (req, res) => {
   try {
@@ -71,27 +72,50 @@ const Chat = async (req, res) => {
         'Connection': 'keep-alive',
         'Access-Control-Allow-Origin': '*',
     });
+    res.flushHeaders();
 
-    console.log(req.query);
+    req.on('close', () => {
+        console.log("⚠️ Client closed the connection early.");
+        res.end();
+    });
 
     try {
         console.log(`💬 New chat request received: "${req.query.userQuery}"`);
 
-        const source = await retrieveRelevantChunks(req.query);
-        if (!source.results || source.results.length === 0) {
-    res.write(`data: ${JSON.stringify({ type: "token", text: "I wasn't able to find any relevant information that matches your question closely enough.\n\n" })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: "token", text: "The **score threshold** may be set too high — try lowering it for broader matches." })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: "metadata", sourcesUsed: 0, citations: [] })}\n\n`);
-    res.write(`data: [DONE]\n\n`);
-    res.end();
-    return;
-}
+        // ── Cache key must use the variable, not a string literal ──
+        const cacheKey = `rag:${req.query.fileName}:${req.query.userQuery}`;
+        let results = null;
 
-        const { stream, sourcesUsed, citations } = await generateAnswer(req.query.userQuery, source.results);
+        // ── Check Redis cache first ──
+        const cached = await Client.get(cacheKey);
+        if (cached) {
+            console.log("⚡ Cache hit — skipping Pinecone retrieval.");
+            results = JSON.parse(cached);
+        } else {
+            // ── Cache miss — retrieve from Pinecone ──
+            const source = await retrieveRelevantChunks(req.query);
+
+            if (!source.results || source.results.length === 0) {
+                res.write(`data: ${JSON.stringify({ type: "token", text: "I wasn't able to find any relevant information that matches your question closely enough.\n\n" })}\n\n`);
+                res.write(`data: ${JSON.stringify({ type: "token", text: "The **score threshold** may be set too high — try lowering it for broader matches." })}\n\n`);
+                res.write(`data: ${JSON.stringify({ type: "metadata", sourcesUsed: 0, citations: [] })}\n\n`);
+                res.write(`data: [DONE]\n\n`);
+                res.end();
+                return;
+            }
+
+            results = source.results;
+
+            // ── Store in Redis with 1 hour TTL ──
+            await Client.set(cacheKey, JSON.stringify(results), 'EX', 3600);
+            console.log("💾 Results cached in Redis.");
+        }
+
+        // ── Generate answer from results (cached or fresh) ──
+        const { stream, sourcesUsed, citations } = await generateAnswer(req.query.userQuery, results);
 
         let fullResponse = "";
 
-        // Stream tokens first, build full response simultaneously
         for await (const chunk of stream) {
             if (chunk.content) {
                 fullResponse += chunk.content;
@@ -99,14 +123,12 @@ const Chat = async (req, res) => {
             }
         }
 
-        // Check hallucination AFTER stream completes
         const didNotKnow = fullResponse.includes("I don't know based on the provided documents");
 
         if (didNotKnow) {
             console.warn(`⚠️ [LOGGED FOR REVIEW] AI could not answer query: "${req.query.userQuery}"`);
         }
 
-        // Send metadata after stream — suppress sources if AI didn't know
         res.write(`data: ${JSON.stringify({
             type: "metadata",
             sourcesUsed: didNotKnow ? 0 : sourcesUsed,
@@ -121,10 +143,5 @@ const Chat = async (req, res) => {
         res.write(`data: ${JSON.stringify({ type: "error", message: "An error occurred while generating the response." })}\n\n`);
         res.end();
     }
-
-    req.on('close', () => {
-        console.log("⚠️ Client closed the connection early.");
-        res.end();
-    });
 };
 module.exports = { SourceUpload,Chat };
