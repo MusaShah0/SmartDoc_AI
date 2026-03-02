@@ -1,6 +1,0 @@
-FrontEnd 
-Home page pa parent component ma user file upload kra ga success msg ka bd child visible ho ga
-or FileName as props pass ho ga then user topk scorethreshold enter kra ga phr navigate ho ga 
-navigate(`/chat?file=${filename}&topK=${topK}&score=${scoreThreshold}`)
-data get ho ga phr userQuery ka sth body m pass ho jya ga 
-home page or chat m private routing ho gi 

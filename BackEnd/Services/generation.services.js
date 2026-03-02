@@ -10,13 +10,15 @@ const llm = new ChatGoogleGenerativeAI({
 });
 
 const ragPromptTemplate = PromptTemplate.fromTemplate(`
-You are a strict, expert AI assistant. Your ONLY job is to synthesize answers from the provided document context.
+You are an expert AI assistant specializing in document analysis. Your job is to provide accurate, helpful answers based on the provided document context.
 
 Instructions:
-- HALLUCINATION CHECK: If the exact answer is not explicitly stated in the context below, you must reply strictly with: "I don't know based on the provided documents." 
-- TRUTHFULNESS: Do not guess, do not infer, and absolutely do not use outside knowledge. 
-- CITE YOUR SOURCES: Every single claim you make must be backed up by a citation. Include the Source number in brackets at the end of the sentence (e.g., "This is a fact [1].").
-- Keep your answer clear, concise, and professional.
+- ANSWER FULLY: Use all relevant information from the context to give a complete, helpful answer. Do not be unnecessarily restrictive.
+- REASONABLE INFERENCE: You may draw logical conclusions from the context when the answer is clearly implied, even if not stated word-for-word. Use judgment.
+- CITE YOUR SOURCES: After each claim, include the source number in brackets (e.g., "This is a fact [1]."). If multiple sources support a claim, cite all of them (e.g., [1][2]).
+- UNKNOWN ANSWERS: Only respond with "I don't know based on the provided documents." when the topic is genuinely absent from the context — not when it requires reasonable synthesis.
+- FORMAT: Structure your response clearly. Use bullet points or short paragraphs where appropriate. Be concise but complete.
+- TONE: Professional, clear, and direct.
 
 Context from Documents:
 {context}
@@ -26,6 +28,7 @@ User Question:
 
 Answer:
 `);
+
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // HIPAA SAFE HARBOR — 18 PHI IDENTIFIER DE-IDENTIFICATION MIDDLEWARE
@@ -229,14 +232,17 @@ const PII_PATTERNS = [
 
 // ─── NER: Name Detection (HIPAA Identifier #1) ───────────────────────────────
 const PATIENT_NAME_PATTERNS = [
-    // Labeled Lastname, Firstname — "Patient Name: Rogers, Pamela"
-    /\b(?:patient(?:\s+name)?|name|pt\.?|client|referred\s+by|physician|provider|attending|surgeon)\s*[:\-]?\s*([A-Z][a-z'\-]+,\s*[A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+)?)/g,
+    // Lastname, Firstname labeled — "Patient Name: Rogers, Pamela"
+    // Colon REQUIRED to prevent partial mid-sentence matches
+    /\b(?:patient\s+name|patient|pt\.?|client|referred\s+by|physician|provider|attending|surgeon)\s*[:\-]\s*([A-Z][a-z'\-]+,\s*[A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+)?)/gi,
 
-    // Labeled Firstname Lastname — "Patient Name: Pamela Rogers"
-    /\b(?:patient(?:\s+name)?|name|pt\.?|client|referred\s+by|physician|provider|attending|surgeon)\s*[:\-]?\s*([A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+){1,3})/g,
+    // Firstname (Middle) Lastname labeled — "Patient Name: John Michael Smith" | "Name: Sarah Anne Mitchell"
+    // Colon REQUIRED — "patient name" and "name" matched as full labeled fields only
+    /\b(?:patient\s+name|name|pt\.?|client|referred\s+by|physician|provider|attending|surgeon)\s*[:\-]\s*([A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+){1,3})/gi,
 
-    // Titles + name — "Dr. Sarah Johnson" | "Ms. Rogers" | "Prof. Patel" | "Rev. Brown"
-    /\b(?:Dr\.?|Mr\.?|Mrs\.?|Ms\.?|Miss|Prof\.?|Rev\.?|Nurse|RN|MD|DO|PA)\s+([A-Z][a-z'\-]+(?:,?\s*[A-Z][a-z'\-]+){0,2})/g,
+    // Titles + name — stops before lowercase verb/word to avoid grabbing sentence content
+    // "Dr. Sarah Johnson conducted..." → captures "Sarah Johnson", not "Sarah Johnson conducted"
+    /\b(?:Dr\.?|Mr\.?|Mrs\.?|Ms\.?|Miss|Prof\.?|Rev\.?|Nurse)\s+([A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+){0,1})(?=\s+[a-z]|\s*[,\.\;]|$)/g,
 
     // Bare Lastname, Firstname anywhere — "Rogers, Pamela" in tables/lists
     /(?<![A-Za-z])([A-Z][a-z'\-]{1,20},\s+[A-Z][a-z'\-]{2,20})(?![a-z])/g,
@@ -377,31 +383,22 @@ const extractText = (chunk) => {
 
 const generateAnswer = async (userQuery, retrievedChunks) => {
     try {
-        console.log("🧠 Assembling context and prompting the LLM...");
 
-        if (retrievedChunks?.length > 0) {
-            console.log("📄 Sample chunk shape:", JSON.stringify(retrievedChunks[0], null, 2));
-        }
 
         // 1. Sanitize user query
-        console.log("🔍 [DEBUG] Step 1: Sanitizing user query...");
         const sanitizedQuery = applyPIIMiddleware(userQuery, "userQuery");
-        console.log("✅ [DEBUG] Step 1 done.");
 
         // 2. Build and sanitize context
-        console.log("🔍 [DEBUG] Step 2: Sanitizing chunks...");
         const contextText = retrievedChunks
             .map((chunk, index) => {
                 const page = extractPageNumber(chunk);
                 const pageLabel = page !== null ? `Page ${page}` : 'Page unknown';
                 const chunkText = extractText(chunk);
-                console.log(`  [DEBUG] chunk[${index}] length: ${chunkText.length}`);
 
                 // Run each PII pattern individually so we can pinpoint which one hangs
                 let sanitizedText = chunkText;
                 for (let pi = 0; pi < PII_PATTERNS.length; pi++) {
                     const pat = PII_PATTERNS[pi];
-                    console.log(`    [DEBUG] chunk[${index}] → running pattern ${pi} (${pat.type})...`);
                     pat.regex.lastIndex = 0;
                     let match;
                     while ((match = pat.regex.exec(sanitizedText)) !== null) {
@@ -410,19 +407,15 @@ const generateAnswer = async (userQuery, retrievedChunks) => {
                         sanitizedText = sanitizedText.split(original).join(pat.redact(original));
                         pat.regex.lastIndex = 0;
                     }
-                    console.log(`    ✅ [DEBUG] chunk[${index}] → pattern ${pi} (${pat.type}) done.`);
                 }
 
                 // Run NER separately
-                console.log(`  [DEBUG] chunk[${index}] → running NER...`);
                 const detections = [];
                 sanitizedText = redactPatientNames(sanitizedText, detections, `chunk[${index}]`);
-                console.log(`  ✅ [DEBUG] chunk[${index}] → NER done. Detections: ${detections.length}`);
 
                 return `[Source ${index + 1} - ${pageLabel}]: ${sanitizedText}`;
             })
             .join("\n\n");
-        console.log("✅ [DEBUG] Step 2 done. Context length:", contextText.length);
 
         if (!contextText.trim()) {
             const mockStream = [{ content: "I could not find any relevant information in the uploaded documents to answer your question." }];
@@ -430,10 +423,8 @@ const generateAnswer = async (userQuery, retrievedChunks) => {
         }
 
         // 3. Stream from LLM
-        console.log("🔍 Step 3: Calling chain.stream()...");
         const chain = ragPromptTemplate.pipe(llm);
         const stream = await chain.stream({ context: contextText, question: sanitizedQuery });
-        console.log("✅ LLM stream initiated.");
 
         // 4. Build sanitized citations
         const formattedCitations = retrievedChunks.map((chunk, index) => ({

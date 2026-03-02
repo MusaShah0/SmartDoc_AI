@@ -34,3 +34,16 @@
 {"timestamp":"2026-02-27T12:09:50.788Z","source":"citation[1]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
 {"timestamp":"2026-02-27T12:10:12.369Z","source":"citation[0]","detectionCount":10,"types":["ZIP_CODE","STREET_ADDRESS","PHONE","URL","CREDIT_CARD","DEVICE_ID","IP_ADDRESS","BIOMETRIC","PATIENT_NAME"]}
 {"timestamp":"2026-02-27T12:10:12.374Z","source":"citation[1]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T06:43:39.974Z","source":"citation[0]","detectionCount":10,"types":["ZIP_CODE","STREET_ADDRESS","PHONE","URL","CREDIT_CARD","DEVICE_ID","IP_ADDRESS","BIOMETRIC","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T06:43:39.982Z","source":"citation[2]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T06:51:20.054Z","source":"citation[0]","detectionCount":9,"types":["ZIP_CODE","STREET_ADDRESS","PHONE","URL","CREDIT_CARD","DEVICE_ID","IP_ADDRESS","BIOMETRIC"]}
+{"timestamp":"2026-03-02T06:51:20.059Z","source":"citation[2]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T06:51:53.054Z","source":"citation[1]","detectionCount":9,"types":["ZIP_CODE","STREET_ADDRESS","PHONE","URL","CREDIT_CARD","DEVICE_ID","IP_ADDRESS","BIOMETRIC"]}
+{"timestamp":"2026-03-02T06:51:53.061Z","source":"citation[2]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T06:52:10.249Z","source":"citation[0]","detectionCount":9,"types":["ZIP_CODE","STREET_ADDRESS","PHONE","URL","CREDIT_CARD","DEVICE_ID","IP_ADDRESS","BIOMETRIC"]}
+{"timestamp":"2026-03-02T06:52:10.257Z","source":"citation[1]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T06:52:41.814Z","source":"citation[0]","detectionCount":9,"types":["ZIP_CODE","STREET_ADDRESS","PHONE","URL","CREDIT_CARD","DEVICE_ID","IP_ADDRESS","BIOMETRIC"]}
+{"timestamp":"2026-03-02T06:52:41.817Z","source":"citation[1]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T06:55:35.574Z","source":"citation[0]","detectionCount":9,"types":["ZIP_CODE","STREET_ADDRESS","PHONE","URL","CREDIT_CARD","DEVICE_ID","IP_ADDRESS","BIOMETRIC"]}
+{"timestamp":"2026-03-02T06:55:35.597Z","source":"citation[1]","detectionCount":11,"types":["ZIP_CODE","STREET_ADDRESS","DATE","PHONE","EMAIL","SSN","MRN","LICENSE_NUMBER","PATIENT_NAME"]}
+{"timestamp":"2026-03-02T07:14:12.329Z","source":"userQuery","detectionCount":1,"types":["PATIENT_NAME"]}
