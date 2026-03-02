@@ -1,6 +1,6 @@
 # SmartDoc·AI — RAG Document Intelligence System
 
-> **HIPAA-compliant, privacy-first document Q&A platform powered by LangChain, Pinecone, and Gemini 2.5 Flash.**
+> **Q&A platform powered by LangChain, Pinecone, and Gemini 2.5 Flash.**
 
 
 
